@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <meta
+      name="description"
+      content="唔正經地圖：香港咁細，古怪事咁多。撳個紅點，八卦一下。"
+    />
+    <title>唔正經地圖 — 香港咁細，古怪事咁多</title>
+    <link rel="preconnect" href="https://unpkg.com" />
+    <link rel="preconnect" href="https://tiles.openfreemap.org" />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css"
+      crossorigin=""
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="唔正經地圖首頁">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 42 42" fill="none">
+              <path d="M7.5 10.2 17 6.8l8 3.2 9.5-3.2v24.4L25 34.5l-8-3.2-9.5 3.2V10.2Z" />
+              <path d="m17 6.8.1 24.5M25 10v24.5" />
+              <path d="M21 13.2c-2.6 0-4.5 1.9-4.5 4.3 0 3.4 4.5 7.8 4.5 7.8s4.5-4.4 4.5-7.8c0-2.4-1.9-4.3-4.5-4.3Z" class="brand-pin" />
+              <circle cx="21" cy="17.5" r="1.3" class="brand-pin-dot" />
+            </svg>
+          </span>
+          <span class="brand-copy">
+            <span class="brand-name">唔正經地圖</span>
+            <span class="brand-tagline">轉個街口，聽個故仔</span>
+          </span>
+        </a>
+        <div class="topbar-right">
+          <span class="edition"><span class="edition-dot"></span> 香港限定</span>
+          <span class="topbar-divider" aria-hidden="true"></span>
+          <button class="about-button" id="about-button" type="button">
+            關於地圖 <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="workspace">
+        <aside class="sidebar" aria-label="地圖地點">
+          <div class="sidebar-heading">
+            <p class="eyebrow"><span class="eyebrow-line"></span> 香港八卦情報站</p>
+            <h1>香港咁細，<br />古怪事咁多。</h1>
+            <p class="intro-copy">
+              撳個紅點，聽下附近有咩估你唔到。
+            </p>
+          </div>
+
+          <div class="search-wrap">
+            <svg viewBox="0 0 20 20" aria-hidden="true">
+              <circle cx="8.8" cy="8.8" r="5.8" />
+              <path d="m13.2 13.2 4 4" />
+            </svg>
+            <input id="search-input" type="search" placeholder="搵地區、地名…" autocomplete="off" />
+            <kbd>⌘ K</kbd>
+          </div>
+
+          <label class="category-filter" for="region-filter">
+            <span>地區</span>
+            <select id="region-filter">
+              <option value="全部">全部地區</option>
+            </select>
+          </label>
+          <label class="category-filter" for="category-filter">
+            <span>想睇咩料？</span>
+            <select id="category-filter">
+              <option value="全部">全部分類</option>
+            </select>
+          </label>
+
+          <div class="list-heading">
+            <span>附近有咩料</span>
+            <span class="place-count"><span id="place-count">0</span> 個位置</span>
+          </div>
+          <div class="place-list" id="place-list" aria-live="polite"></div>
+
+          <div class="sidebar-footer">
+            <div class="footer-note-icon" aria-hidden="true">✳</div>
+            <p>行慢啲，八卦多啲。</p>
+            <span>新故事努力上架中</span>
+          </div>
+        </aside>
+
+        <section class="map-stage" aria-label="香港互動地圖">
+          <div id="map" role="application" aria-label="香港地圖，可放大縮小及選擇地點"></div>
+          <div class="map-top-note">
+            <span class="map-live-dot"></span>
+            <span>香港今日有咩料？</span>
+            <span class="note-separator">·</span>
+            <span class="map-note-secondary">撳個點，八卦一下</span>
+          </div>
+          <div class="map-legend">
+            <div id="map-legend-items"></div>
+          </div>
+          <div class="map-attribution">© <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> · © <a href="https://openmaptiles.org" target="_blank" rel="noreferrer">OpenMapTiles</a> · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a></div>
+          <div id="story-card" class="story-card" aria-live="polite" hidden>
+            <button class="story-close" id="story-close" type="button" aria-label="關閉地點資訊">×</button>
+            <p class="story-kicker"><span class="story-kicker-dot"></span><span id="story-category"></span></p>
+            <h2 id="story-title"></h2>
+            <p id="story-area" class="story-area"></p>
+            <div class="story-rule"></div>
+            <p id="story-message" class="story-message"></p>
+            <span class="story-number" id="story-number"></span>
+          </div>
+          <div class="map-controls" aria-label="地圖控制">
+            <button id="zoom-in" type="button" aria-label="放大地圖">+</button>
+            <button id="zoom-out" type="button" aria-label="縮小地圖">−</button>
+            <span class="control-divider"></span>
+            <button id="reset-map" class="reset-button" type="button" aria-label="回到香港全景" title="回到香港全景">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 8A6.7 6.7 0 1 0 17 11M16.5 3.7V8h-4.3" /><path d="M10 6.5v4l2.7 1.7" /></svg>
+            </button>
+          </div>
+          <div class="map-coordinates" aria-hidden="true">22° 19′ N &nbsp; 114° 10′ E</div>
+        </section>
+      </main>
+      <dialog id="about-dialog" class="about-dialog">
+        <button class="dialog-close" id="dialog-close" type="button" aria-label="關閉">×</button>
+        <p class="eyebrow"><span class="eyebrow-line"></span> 關於這張地圖</p>
+        <h2>香港咁細，<br />古怪事咁多。</h2>
+        <p>收低香港各區嘅奇聞趣事。行過路過，撳個紅點八卦下，話唔定仲識多咗自己住開嗰區。</p>
+        <p class="dialog-note">新料努力上架中，唔好走寶。</p>
+      </dialog>
+    </div>
+    <script src="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.js" crossorigin=""></script>
+    <script src="app.js"></script>
+  </body>
+</html>

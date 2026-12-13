@@ -1,0 +1,327 @@
+const categoryColors = ["#e56b4a", "#36978c", "#8a70b5", "#d39a3c", "#5f84b5"];
+const places = [];
+const categories = new Map();
+const hongKong = [114.17, 22.345];
+const hongKongBounds = [
+  [113.83, 22.15],
+  [114.44, 22.57],
+];
+const map = new maplibregl.Map({
+  container: "map",
+  style: "https://tiles.openfreemap.org/styles/positron",
+  center: hongKong,
+  zoom: 9.8,
+  minZoom: 9.4,
+  maxZoom: 18,
+  maxBounds: hongKongBounds,
+  attributionControl: false,
+});
+
+map.on("load", () => {
+  const layerColors = {
+    background: ["background-color", "#f7f3e8"],
+    water: ["fill-color", "#c5e7ee"],
+    park: ["fill-color", "#d4e9c8"],
+    landcover_wood: ["fill-color", "#c5e0bb"],
+    landuse_residential: ["fill-color", "#f2e6d1"],
+    building: ["fill-color", "#f0cbb5"],
+  };
+  for (const [layerId, [property, color]] of Object.entries(layerColors)) {
+    if (map.getLayer(layerId)) map.setPaintProperty(layerId, property, color);
+  }
+  if (map.getLayer("label_city")) {
+    map.setFilter("label_city", [
+      "==",
+      ["coalesce", ["get", "name:latin"], ["get", "name_en"], ["get", "name"]],
+      "Hong Kong",
+    ]);
+  }
+  map.fitBounds(hongKongBounds, { padding: 18, maxZoom: 10.2, duration: 0 });
+});
+
+const markerById = new Map();
+const visibleMarkerIds = new Set();
+let activeRegion = "全部";
+let activeCategory = "全部";
+let selectedId = null;
+
+const list = document.querySelector("#place-list");
+const count = document.querySelector("#place-count");
+const searchInput = document.querySelector("#search-input");
+const categoryFilter = document.querySelector("#category-filter");
+const regionFilter = document.querySelector("#region-filter");
+const storyCard = document.querySelector("#story-card");
+
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = "";
+  let quoted = false;
+
+  for (let index = 0; index < text.length; index += 1) {
+    const character = text[index];
+    if (quoted) {
+      if (character === '"' && text[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else if (character === '"') {
+        quoted = false;
+      } else {
+        field += character;
+      }
+    } else if (character === '"' && field.length === 0) {
+      quoted = true;
+    } else if (character === ",") {
+      row.push(field);
+      field = "";
+    } else if (character === "\n" || character === "\r") {
+      if (character === "\r" && text[index + 1] === "\n") index += 1;
+      row.push(field);
+      if (row.some((value) => value.length > 0)) rows.push(row);
+      row = [];
+      field = "";
+    } else {
+      field += character;
+    }
+  }
+
+  if (quoted) throw new Error("spots.csv contains an unclosed quoted field.");
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    if (row.some((value) => value.length > 0)) rows.push(row);
+  }
+  if (rows.length < 2) throw new Error("spots.csv has no spot rows.");
+
+  const headers = rows[0].map((header, index) => index === 0 ? header.replace(/^\uFEFF/, "").trim() : header.trim());
+  const requiredHeaders = ["id", "title", "place_name", "region", "latitude", "longitude", "category", "priority", "story"];
+  for (const header of requiredHeaders) {
+    if (!headers.includes(header)) throw new Error(`spots.csv is missing the required "${header}" column.`);
+  }
+
+  return rows.slice(1).map((values, index) => {
+    const record = Object.fromEntries(headers.map((header, column) => [header, values[column] ?? ""]));
+    const latitude = Number(record.latitude);
+    const longitude = Number(record.longitude);
+    const priority = Number(record.priority);
+    if (!record.id || !record.title || !record.place_name || !record.region || !record.category || !record.story) {
+      throw new Error(`spots.csv row ${index + 2} is missing a required value.`);
+    }
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || !Number.isFinite(priority)) {
+      throw new Error(`spots.csv row ${index + 2} has an invalid coordinate or priority.`);
+    }
+    return { ...record, latitude, longitude, coordinates: [longitude, latitude], priority };
+  });
+}
+
+function getCategory(name) {
+  if (!categories.has(name)) {
+    categories.set(name, { label: name, color: categoryColors[categories.size % categoryColors.length] });
+  }
+  return categories.get(name);
+}
+
+function addSpotMarker(place) {
+  const category = getCategory(place.category);
+  const markerElement = document.createElement("button");
+  markerElement.type = "button";
+  markerElement.className = `map-marker priority-${priorityLevel(place.priority)}`;
+  markerElement.style.setProperty("--spot-color", category.color);
+  markerElement.title = place.place_name;
+  markerElement.setAttribute("aria-label", `${place.title}，${category.label}`);
+  markerElement.innerHTML = '<span class="marker-center"></span>';
+  const marker = new maplibregl.Marker({ element: markerElement, anchor: "center" })
+    .setLngLat([place.longitude, place.latitude])
+    .addTo(map);
+  markerElement.addEventListener("click", () => selectPlace(place.id, { panTo: false }));
+  markerById.set(place.id, marker);
+  visibleMarkerIds.add(place.id);
+}
+
+function priorityLevel(priority) {
+  if (priority >= 8) return 3;
+  if (priority >= 4) return 2;
+  return 1;
+}
+
+function priorityLabel(priority) {
+  const level = priorityLevel(priority);
+  return level === 3 ? "必睇" : level === 2 ? "推薦" : "一般";
+}
+
+function populateFilters() {
+  for (const place of places) getCategory(place.category);
+  const districts = [...new Set(places.map((place) => place.region))].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+  for (const district of districts) {
+    const option = document.createElement("option");
+    option.value = district;
+    option.textContent = district;
+    regionFilter.append(option);
+  }
+  for (const categoryName of categories.keys()) {
+    const option = document.createElement("option");
+    option.value = categoryName;
+    option.textContent = categoryName;
+    categoryFilter.append(option);
+  }
+  for (const [name, category] of categories) {
+    const item = document.createElement("span");
+    item.className = "legend-item";
+    const swatch = document.createElement("span");
+    swatch.className = "legend-pin";
+    swatch.style.backgroundColor = category.color;
+    const label = document.createElement("span");
+    label.textContent = name;
+    item.append(swatch, label);
+    document.querySelector("#map-legend-items").append(item);
+  }
+}
+
+async function loadSpots() {
+  const response = await fetch("./spots.csv");
+  if (!response.ok) throw new Error(`Could not load spots.csv (HTTP ${response.status}).`);
+  const csv = await response.text();
+  places.push(...parseCsv(csv));
+  populateFilters();
+  for (const place of places) addSpotMarker(place);
+  renderPlaces();
+}
+
+function getVisiblePlaces() {
+  const query = searchInput.value.trim().toLocaleLowerCase("zh-Hant");
+  return places.filter((place) => {
+    const matchesRegion = activeRegion === "全部" || place.region === activeRegion;
+    const matchesCategory = activeCategory === "全部" || place.category === activeCategory;
+    const matchesSearch = !query || `${place.title} ${place.place_name} ${place.region} ${place.category} ${place.story}`.toLocaleLowerCase("zh-Hant").includes(query);
+    return matchesRegion && matchesCategory && matchesSearch;
+  }).sort((a, b) => b.priority - a.priority || places.indexOf(a) - places.indexOf(b));
+}
+
+function renderPlaces() {
+  const visiblePlaces = getVisiblePlaces();
+  const visibleIds = new Set(visiblePlaces.map((place) => place.id));
+  for (const place of places) {
+    const marker = markerById.get(place.id);
+    if (visibleIds.has(place.id) && !visibleMarkerIds.has(place.id)) {
+      marker.addTo(map);
+      visibleMarkerIds.add(place.id);
+    }
+    if (!visibleIds.has(place.id) && visibleMarkerIds.has(place.id)) {
+      marker.remove();
+      visibleMarkerIds.delete(place.id);
+    }
+  }
+  if (selectedId && !visibleIds.has(selectedId)) {
+    selectedId = null;
+    storyCard.hidden = true;
+  }
+  list.replaceChildren();
+  count.textContent = String(visiblePlaces.length);
+
+  for (const [index, place] of visiblePlaces.entries()) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = `place-item${selectedId === place.id ? " is-selected" : ""}`;
+    button.setAttribute("aria-label", `${place.title}，${place.place_name}，${place.region}，${place.category}，${priorityLabel(place.priority)}`);
+    const number = document.createElement("span");
+    number.className = "place-index";
+    number.textContent = String(index + 1).padStart(2, "0");
+    const copy = document.createElement("span");
+    copy.className = "place-copy";
+    const title = document.createElement("span");
+    title.className = "place-name";
+    title.textContent = place.title;
+    const meta = document.createElement("span");
+    meta.className = "place-meta";
+    meta.textContent = `${place.place_name} · ${place.region} · ${place.category}`;
+    copy.append(title, meta);
+    const priority = document.createElement("span");
+    priority.className = `priority-badge priority-${priorityLevel(place.priority)}`;
+    priority.textContent = priorityLabel(place.priority);
+    const arrow = document.createElement("span");
+    arrow.className = "place-arrow";
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = "↗";
+    button.append(number, copy, priority, arrow);
+    button.addEventListener("click", () => selectPlace(place.id));
+    list.append(button);
+  }
+
+  if (visiblePlaces.length === 0) {
+    const empty = document.createElement("p");
+    empty.className = "empty-state";
+    empty.textContent = "找不到這個地方，試試其他關鍵字。";
+    list.append(empty);
+  }
+}
+
+function selectPlace(id, { panTo = true } = {}) {
+  const place = places.find((item) => item.id === id);
+  if (!place) return;
+
+  selectedId = id;
+  const category = getCategory(place.category);
+  document.querySelector("#story-title").textContent = place.title;
+  document.querySelector("#story-area").textContent = `${place.place_name} · ${place.region}`;
+  document.querySelector("#story-category").textContent = category.label;
+  document.querySelector(".story-kicker-dot").style.backgroundColor = category.color;
+  document.querySelector("#story-number").textContent = place.id;
+  document.querySelector("#story-message").textContent = place.story;
+  storyCard.hidden = false;
+  renderPlaces();
+
+  if (panTo) {
+    map.flyTo({ center: place.coordinates, zoom: Math.max(map.getZoom(), 14), duration: 700 });
+  }
+}
+
+regionFilter.addEventListener("change", () => {
+  activeRegion = regionFilter.value;
+  renderPlaces();
+});
+categoryFilter.addEventListener("change", () => {
+  activeCategory = categoryFilter.value;
+  renderPlaces();
+});
+searchInput.addEventListener("input", renderPlaces);
+document.querySelector("#zoom-in").addEventListener("click", () => map.zoomIn());
+document.querySelector("#zoom-out").addEventListener("click", () => map.zoomOut());
+document.querySelector("#reset-map").addEventListener("click", () => {
+  map.fitBounds(hongKongBounds, { padding: 18, maxZoom: 10.2, duration: 700 });
+  selectedId = null;
+  storyCard.hidden = true;
+  renderPlaces();
+});
+document.querySelector("#story-close").addEventListener("click", () => {
+  storyCard.hidden = true;
+  selectedId = null;
+  renderPlaces();
+});
+
+const aboutDialog = document.querySelector("#about-dialog");
+document.querySelector("#about-button").addEventListener("click", () => aboutDialog.showModal());
+document.querySelector("#dialog-close").addEventListener("click", () => aboutDialog.close());
+aboutDialog.addEventListener("click", (event) => {
+  if (event.target === aboutDialog) aboutDialog.close();
+});
+
+document.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+    event.preventDefault();
+    searchInput.focus();
+  }
+  if (event.key === "Escape" && !aboutDialog.open) {
+    storyCard.hidden = true;
+    selectedId = null;
+    renderPlaces();
+  }
+});
+
+loadSpots().catch((error) => {
+  console.error("Unable to load spot data:", error);
+  list.replaceChildren();
+  const message = document.createElement("p");
+  message.className = "empty-state";
+  message.textContent = "地點資料載入失敗，請確認 spots.csv 存在，並透過本機網站伺服器開啟。";
+  list.append(message);
+  count.textContent = "—";
+});
