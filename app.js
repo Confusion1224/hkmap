@@ -55,6 +55,56 @@ const regionFilter = document.querySelector("#region-filter");
 const storyCard = document.querySelector("#story-card");
 const locationButton = document.querySelector("#locate-me");
 const locationStatus = document.querySelector("#location-status");
+const sidebar = document.querySelector("#spot-sheet");
+const sheetToggle = document.querySelector("#sheet-toggle");
+const sheetContent = document.querySelector("#spot-sheet-content");
+const sheetTitle = document.querySelector("#sheet-title");
+const sheetCount = document.querySelector("#sheet-count");
+const mobileSheetMedia = window.matchMedia("(max-width: 760px)");
+
+function setSheetExpanded(expanded) {
+  if (!mobileSheetMedia.matches) {
+    sidebar.classList.remove("is-expanded");
+    sheetContent.inert = false;
+    sheetToggle.setAttribute("aria-expanded", "true");
+    sheetToggle.setAttribute("aria-label", "地點清單");
+    return;
+  }
+
+  sidebar.classList.toggle("is-expanded", expanded);
+  sheetContent.inert = !expanded;
+  sheetToggle.setAttribute("aria-expanded", String(expanded));
+  sheetToggle.setAttribute("aria-label", expanded ? "收起地點清單" : "展開地點清單");
+}
+
+let sheetDragStartY = null;
+let suppressSheetToggleClick = false;
+sheetToggle.addEventListener("pointerdown", (event) => {
+  if (!mobileSheetMedia.matches || event.button !== 0) return;
+  sheetDragStartY = event.clientY;
+  sheetToggle.setPointerCapture(event.pointerId);
+});
+sheetToggle.addEventListener("pointerup", (event) => {
+  if (sheetDragStartY === null) return;
+  const dragDistance = event.clientY - sheetDragStartY;
+  sheetDragStartY = null;
+  if (Math.abs(dragDistance) < 30) return;
+  suppressSheetToggleClick = true;
+  window.setTimeout(() => { suppressSheetToggleClick = false; }, 0);
+  setSheetExpanded(dragDistance < 0);
+});
+sheetToggle.addEventListener("pointercancel", () => {
+  sheetDragStartY = null;
+});
+sheetToggle.addEventListener("click", () => {
+  if (suppressSheetToggleClick) {
+    suppressSheetToggleClick = false;
+    return;
+  }
+  if (mobileSheetMedia.matches) setSheetExpanded(!sidebar.classList.contains("is-expanded"));
+});
+mobileSheetMedia.addEventListener("change", () => setSheetExpanded(false));
+setSheetExpanded(false);
 
 function parseCsv(text) {
   const rows = [];
@@ -244,7 +294,10 @@ function renderPlaces() {
   }
   list.replaceChildren();
   count.textContent = String(visiblePlaces.length);
-  document.querySelector(".list-heading > span:first-child").textContent = userLocation ? "離你最近" : "附近有咩料";
+  const listHeading = userLocation ? "離你最近" : "附近有咩料";
+  document.querySelector(".list-heading > span:first-child").textContent = listHeading;
+  sheetTitle.textContent = listHeading;
+  sheetCount.textContent = `${visiblePlaces.length} 個位置`;
 
   for (const [index, place] of visiblePlaces.entries()) {
     const button = document.createElement("button");
@@ -325,6 +378,7 @@ function locateUser() {
       locationButton.querySelector("span").textContent = "更新位置";
       locationStatus.textContent = "已定位，按直線距離排序";
       renderPlaces();
+      setSheetExpanded(false);
       map.flyTo({
         center: [userLocation.longitude, userLocation.latitude],
         zoom: Math.max(map.getZoom(), 13),
@@ -359,6 +413,7 @@ function selectPlace(id, { panTo = true } = {}) {
   document.querySelector("#story-message").textContent = place.story;
   storyCard.hidden = false;
   renderPlaces();
+  setSheetExpanded(false);
 
   if (panTo) {
     map.flyTo({ center: place.coordinates, zoom: Math.max(map.getZoom(), 14), duration: 700 });

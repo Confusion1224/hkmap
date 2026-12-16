@@ -45,58 +45,75 @@
       </header>
 
       <main class="workspace">
-        <aside class="sidebar" aria-label="地圖地點">
-          <div class="sidebar-heading">
-            <p class="eyebrow"><span class="eyebrow-line"></span> 香港八卦情報站</p>
-            <h1>香港咁細，<br />古怪事咁多。</h1>
-            <p class="intro-copy">
-              撳個紅點，聽下附近有咩估你唔到。
-            </p>
-          </div>
+        <aside id="spot-sheet" class="sidebar" aria-label="地圖地點">
+          <button
+            id="sheet-toggle"
+            class="sheet-toggle"
+            type="button"
+            aria-controls="spot-sheet-content"
+            aria-expanded="false"
+            aria-label="展開地點清單"
+          >
+            <span class="sheet-grabber" aria-hidden="true"></span>
+            <span class="sheet-summary">
+              <span id="sheet-title">附近有咩料</span>
+              <span id="sheet-count">0 個位置</span>
+            </span>
+            <span class="sheet-chevron" aria-hidden="true">⌃</span>
+          </button>
+          <div id="spot-sheet-content" class="sidebar-content">
+            <div class="sidebar-heading">
+              <p class="eyebrow"><span class="eyebrow-line"></span> 香港八卦情報站</p>
+              <h1>香港咁細，<br />古怪事咁多。</h1>
+              <p class="intro-copy">
+                撳個紅點，聽下附近有咩估你唔到。
+              </p>
+            </div>
 
-          <div class="search-wrap">
-            <svg viewBox="0 0 20 20" aria-hidden="true">
-              <circle cx="8.8" cy="8.8" r="5.8" />
-              <path d="m13.2 13.2 4 4" />
-            </svg>
-            <input id="search-input" type="search" placeholder="搵地區、地名…" autocomplete="off" />
-            <kbd>⌘ K</kbd>
-          </div>
-          <div class="location-row">
-            <button id="locate-me" class="location-button" type="button">
+            <div class="search-wrap">
               <svg viewBox="0 0 20 20" aria-hidden="true">
-                <circle cx="10" cy="10" r="5.2" />
-                <circle cx="10" cy="10" r="1.5" />
-                <path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2" />
+                <circle cx="8.8" cy="8.8" r="5.8" />
+                <path d="m13.2 13.2 4 4" />
               </svg>
-              <span>搵附近地點</span>
-            </button>
-            <span id="location-status" role="status" aria-live="polite">按下定位，按直線距離排序</span>
-          </div>
+              <input id="search-input" type="search" placeholder="搵地區、地名…" autocomplete="off" />
+              <kbd>⌘ K</kbd>
+            </div>
+            <div class="location-row">
+              <button id="locate-me" class="location-button" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true">
+                  <circle cx="10" cy="10" r="5.2" />
+                  <circle cx="10" cy="10" r="1.5" />
+                  <path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2" />
+                </svg>
+                <span>搵附近地點</span>
+              </button>
+              <span id="location-status" role="status" aria-live="polite">按下定位，按直線距離排序</span>
+            </div>
 
-          <label class="category-filter" for="region-filter">
-            <span>地區</span>
-            <select id="region-filter">
-              <option value="全部">全部地區</option>
-            </select>
-          </label>
-          <label class="category-filter" for="category-filter">
-            <span>想睇咩料？</span>
-            <select id="category-filter">
-              <option value="全部">全部分類</option>
-            </select>
-          </label>
+            <label class="category-filter" for="region-filter">
+              <span>地區</span>
+              <select id="region-filter">
+                <option value="全部">全部地區</option>
+              </select>
+            </label>
+            <label class="category-filter" for="category-filter">
+              <span>想睇咩料？</span>
+              <select id="category-filter">
+                <option value="全部">全部分類</option>
+              </select>
+            </label>
 
-          <div class="list-heading">
-            <span>附近有咩料</span>
-            <span class="place-count"><span id="place-count">0</span> 個位置</span>
-          </div>
-          <div class="place-list" id="place-list" aria-live="polite"></div>
+            <div class="list-heading">
+              <span>附近有咩料</span>
+              <span class="place-count"><span id="place-count">0</span> 個位置</span>
+            </div>
+            <div class="place-list" id="place-list" aria-live="polite"></div>
 
-          <div class="sidebar-footer">
-            <div class="footer-note-icon" aria-hidden="true">✳</div>
-            <p>行慢啲，八卦多啲。</p>
-            <span>新故事努力上架中</span>
+            <div class="sidebar-footer">
+              <div class="footer-note-icon" aria-hidden="true">✳</div>
+              <p>行慢啲，八卦多啲。</p>
+              <span>新故事努力上架中</span>
+            </div>
           </div>
         </aside>
 
