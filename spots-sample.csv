@@ -1,0 +1,4 @@
+id,title,place_name,region,latitude,longitude,category,priority,summary,story,source_url,source_note,image_url,image_credit,status
+sample-001,"範例資料（請替換）","上環一帶","港島",22.286,114.151,curious,3,"請填入已核實故事的一句摘要","請替換為已核實的完整故事內容；此列是範本，並非真實故事","","請填寫來源名稱及頁碼或網址","","",draft
+sample-002,"範例資料（請替換）","中環一帶","港島",22.281,114.158,heritage,2,"請填入已核實故事的一句摘要","請替換為已核實的完整故事內容；此列是範本，並非真實故事","","請填寫來源名稱及頁碼或網址","","",draft
+sample-003,"範例資料（請替換）","大埔一帶","新界",22.451,114.165,neighborhood,1,"請填入已核實故事的一句摘要","請替換為已核實的完整故事內容；此列是範本，並非真實故事","","請填寫來源名稱及頁碼或網址","","",draft
