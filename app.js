@@ -55,6 +55,10 @@ const regionFilter = document.querySelector("#region-filter");
 const storyCard = document.querySelector("#story-card");
 const locationButton = document.querySelector("#locate-me");
 const locationStatus = document.querySelector("#location-status");
+const downloadPostButton = document.querySelector("#download-post");
+const postDownloadStatus = document.querySelector("#post-download-status");
+const instagramBackground = new Image();
+instagramBackground.src = "./background.jpeg";
 const sidebar = document.querySelector("#spot-sheet");
 const sheetToggle = document.querySelector("#sheet-toggle");
 const sheetContent = document.querySelector("#spot-sheet-content");
@@ -217,6 +221,158 @@ function distanceInKm(from, to) {
 function formatDistance(distanceKm) {
   if (distanceKm < 1) return `${Math.round(distanceKm * 1000)} 米`;
   return `${distanceKm.toFixed(1)} 公里`;
+}
+
+function wrapCanvasText(context, text, maxWidth) {
+  const lines = [];
+  for (const paragraph of String(text).split(/\r?\n/)) {
+    let line = "";
+    for (const character of Array.from(paragraph)) {
+      if (line && context.measureText(line + character).width > maxWidth) {
+        lines.push(line);
+        line = character;
+      } else {
+        line += character;
+      }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function createInstagramPostCanvas(place, background) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1080;
+  canvas.height = 1080;
+  const context = canvas.getContext("2d");
+  if (!context) throw new Error("Could not create a canvas rendering context.");
+
+  context.drawImage(background, 0, 0, canvas.width, canvas.height);
+
+  const borderInset = 46;
+  context.strokeStyle = "#28231e";
+  context.lineWidth = 2;
+  context.strokeRect(
+    borderInset,
+    borderInset,
+    canvas.width - borderInset * 2,
+    canvas.height - borderInset * 2,
+  );
+
+  const textX = 132;
+  const textWidth = 816;
+  const font = '"PingFang HK", "PingFang TC", "PingFang SC", sans-serif';
+  let titleFontSize = place.title.length > 12 ? 76 : 88;
+  context.fillStyle = "#211f1c";
+  context.font = `700 ${titleFontSize}px ${font}`;
+  let titleLines = wrapCanvasText(context, place.title, textWidth);
+  while (titleLines.length > 2 && titleFontSize > 56) {
+    titleFontSize -= 4;
+    context.font = `700 ${titleFontSize}px ${font}`;
+    titleLines = wrapCanvasText(context, place.title, textWidth);
+  }
+  const titleLineHeight = Math.round(titleFontSize * 1.2);
+  titleLines.forEach((line, index) => {
+    context.fillText(line, textX, 300 + index * titleLineHeight);
+  });
+
+  context.fillStyle = "#29251f";
+  context.font = `400 28px ${font}`;
+  context.fillText(`(${place.category})`, textX, 455);
+
+  context.fillStyle = "#746d62";
+  context.font = `400 17px ${font}`;
+  context.fillText("地點", textX, 515);
+  context.fillStyle = "#38332d";
+  context.font = `400 25px ${font}`;
+  context.fillText(`${place.place_name} · ${place.region}`, textX, 551);
+
+  context.fillStyle = "#746d62";
+  context.font = `400 17px ${font}`;
+  context.fillText("故事", textX, 635);
+  context.fillStyle = "#28241f";
+  let storyFontSize = 30;
+  context.font = `400 ${storyFontSize}px ${font}`;
+  let storyLines = wrapCanvasText(context, place.story, textWidth);
+  while (storyLines.length > 6 && storyFontSize > 22) {
+    storyFontSize -= 2;
+    context.font = `400 ${storyFontSize}px ${font}`;
+    storyLines = wrapCanvasText(context, place.story, textWidth);
+  }
+  const storyLineHeight = Math.round(storyFontSize * 1.45);
+  storyLines.forEach((line, index) => {
+    context.fillText(line, textX, 690 + index * storyLineHeight);
+  });
+
+  const badgeWidth = 340;
+  const badgeHeight = 62;
+  const badgeX = (canvas.width - badgeWidth) / 2;
+  const badgeY = canvas.height - borderInset - badgeHeight / 2;
+  context.drawImage(
+    background,
+    0,
+    0,
+    background.naturalWidth,
+    background.naturalHeight,
+    badgeX,
+    badgeY,
+    badgeWidth,
+    badgeHeight,
+  );
+  context.strokeStyle = "#28231e";
+  context.lineWidth = 2;
+  context.strokeRect(badgeX, badgeY, badgeWidth, badgeHeight);
+  context.fillStyle = "#28231e";
+  context.font = `500 26px ${font}`;
+  context.textAlign = "center";
+  context.fillText("@hk.sidequest", canvas.width / 2, badgeY + 40);
+  context.textAlign = "left";
+
+  return canvas;
+}
+
+async function downloadInstagramPost() {
+  const place = places.find((item) => item.id === selectedId);
+  if (!place) {
+    postDownloadStatus.textContent = "請先選擇一個地點。";
+    return;
+  }
+
+  downloadPostButton.disabled = true;
+  postDownloadStatus.textContent = "正在製作圖卡…";
+  try {
+    await instagramBackground.decode();
+    await Promise.all([
+      document.fonts.load('700 88px "PingFang HK"'),
+      document.fonts.load('400 30px "PingFang HK"'),
+      document.fonts.load('400 28px "PingFang HK"'),
+    ]);
+    const canvas = createInstagramPostCanvas(place, instagramBackground);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+    if (!blob) throw new Error("Canvas did not produce a PNG image.");
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    const titleSlug = place.title
+      .toLowerCase()
+      .replace(/[^a-z0-9\u3400-\u9fff]+/g, "-")
+      .replace(/^-|-$/g, "");
+    link.download = `hk-sidequest-${titleSlug || "story"}.png`;
+    link.setAttribute("aria-hidden", "true");
+    link.style.position = "fixed";
+    link.style.left = "-9999px";
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    postDownloadStatus.textContent = "圖卡已下載，可以上傳到 Instagram。";
+  } catch (error) {
+    console.error("Unable to create Instagram post image:", error);
+    postDownloadStatus.textContent = "圖卡製作失敗，請重試。";
+  } finally {
+    downloadPostButton.disabled = false;
+  }
 }
 
 function populateFilters() {
@@ -411,6 +567,7 @@ function selectPlace(id, { panTo = true } = {}) {
   document.querySelector(".story-kicker-dot").style.backgroundColor = category.color;
   document.querySelector("#story-number").textContent = place.id;
   document.querySelector("#story-message").textContent = place.story;
+  postDownloadStatus.textContent = "";
   storyCard.hidden = false;
   renderPlaces();
   setSheetExpanded(false);
@@ -443,6 +600,7 @@ document.querySelector("#story-close").addEventListener("click", () => {
   selectedId = null;
   renderPlaces();
 });
+downloadPostButton.addEventListener("click", downloadInstagramPost);
 
 const aboutDialog = document.querySelector("#about-dialog");
 document.querySelector("#about-button").addEventListener("click", () => aboutDialog.showModal());
