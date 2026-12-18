@@ -16,20 +16,14 @@
       href="https://unpkg.com/maplibre-gl@5.6.1/dist/maplibre-gl.css"
       crossorigin=""
     />
+    <link rel="icon" type="image/png" href="./icon.png" />
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
     <div class="app-shell">
       <header class="topbar">
         <a class="brand" href="#" aria-label="唔正經地圖首頁">
-          <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 42 42" fill="none">
-              <path d="M7.5 10.2 17 6.8l8 3.2 9.5-3.2v24.4L25 34.5l-8-3.2-9.5 3.2V10.2Z" />
-              <path d="m17 6.8.1 24.5M25 10v24.5" />
-              <path d="M21 13.2c-2.6 0-4.5 1.9-4.5 4.3 0 3.4 4.5 7.8 4.5 7.8s4.5-4.4 4.5-7.8c0-2.4-1.9-4.3-4.5-4.3Z" class="brand-pin" />
-              <circle cx="21" cy="17.5" r="1.3" class="brand-pin-dot" />
-            </svg>
-          </span>
+          <img class="brand-mark" src="./icon.png" alt="" />
           <span class="brand-copy">
             <span class="brand-name">唔正經地圖</span>
             <span class="brand-tagline">轉個街口，聽個故仔</span>
@@ -137,16 +131,6 @@
             <p id="story-area" class="story-area"></p>
             <div class="story-rule"></div>
             <p id="story-message" class="story-message"></p>
-            <div class="story-actions">
-              <span class="story-number" id="story-number"></span>
-              <button id="download-post" class="download-post" type="button">
-                <svg viewBox="0 0 20 20" aria-hidden="true">
-                  <path d="M10 2.5v9M6.5 8.5 10 12l3.5-3.5M3 13v3.5h14V13" />
-                </svg>
-                <span>下載 IG 圖卡</span>
-              </button>
-            </div>
-            <span id="post-download-status" class="post-download-status" role="status" aria-live="polite"></span>
           </div>
           <div class="map-controls" aria-label="地圖控制">
             <button id="zoom-in" type="button" aria-label="放大地圖">+</button>
